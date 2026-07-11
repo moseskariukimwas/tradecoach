@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trade Coach — Instant Journal Analyzer</title>
+<style>
+  :root{
+    --bg:#0b0f14;
+    --panel:#121821;
+    --panel-2:#161f2b;
+    --line:#233043;
+    --amber:#e8a33d;
+    --amber-dim:#8a6326;
+    --green:#4caf6d;
+    --red:#e0555b;
+    --text:#e7ecf2;
+    --text-dim:#8fa0b3;
+    --mono: 'JetBrains Mono', 'Courier New', monospace;
+    --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(circle at 15% 0%, #16202c 0%, transparent 45%),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    min-height:100vh;
+  }
+  .wrap{max-width:960px;margin:0 auto;padding:48px 24px 80px;}
+
+  header{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    border-bottom:1px solid var(--line);
+    padding-bottom:24px;
+    margin-bottom:36px;
+    flex-wrap:wrap;
+    gap:16px;
+  }
+  .brand{display:flex;align-items:center;gap:10px;}
+  .brand .dot{width:8px;height:8px;border-radius:50%;background:var(--amber);box-shadow:0 0 12px var(--amber);}
+  .brand span{font-family:var(--mono);letter-spacing:0.08em;text-transform:uppercase;font-size:13px;color:var(--text-dim);}
+  h1{
+    font-family:var(--sans);
+    font-weight:700;
+    font-size:clamp(28px,4vw,40px);
+    margin:6px 0 0;
+    letter-spacing:-0.02em;
+  }
+  .tagline{color:var(--text-dim);font-size:15px;margin-top:6px;max-width:520px;}
+  .ticker{
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--amber);
+    text-align:right;
+  }
+
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:24px;
+    margin-bottom:24px;
+  }
+  .panel-label{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--amber);
+    margin-bottom:14px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .panel-label::before{content:'';width:14px;height:1px;background:var(--amber-dim);}
+
+  textarea{
+    width:100%;
+    min-height:160px;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-radius:8px;
+    color:var(--text);
+    font-family:var(--mono);
+    font-size:13px;
+    padding:14px;
+    resize:vertical;
+    line-height:1.6;
+  }
+  textarea:focus{outline:2px solid var(--amber-dim);border-color:var(--amber);}
+
+  .row{display:flex;gap:12px;flex-wrap:wrap;margin-top:14px;align-items:center;}
+  button{
+    font-family:var(--sans);
+    font-weight:600;
+    font-size:14px;
+    padding:12px 22px;
+    border-radius:8px;
+    border:none;
+    cursor:pointer;
+    transition:transform .1s ease, opacity .15s ease;
+  }
+  button:active{transform:scale(0.98);}
+  .btn-primary{background:var(--amber);color:#1a1206;}
+  .btn-primary:hover{opacity:0.9;}
+  .btn-ghost{background:transparent;color:var(--text-dim);border:1px solid var(--line);}
+  .btn-ghost:hover{color:var(--text);border-color:var(--amber-dim);}
+  .hint{color:var(--text-dim);font-size:12.5px;font-family:var(--mono);}
+
+  .stats-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
+    gap:1px;
+    background:var(--line);
+    border:1px solid var(--line);
+    border-radius:8px;
+    overflow:hidden;
+    margin-bottom:24px;
+  }
+  .stat{background:var(--panel);padding:18px 16px;}
+  .stat .n{font-family:var(--mono);font-size:26px;font-weight:600;}
+  .stat .l{font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.08em;margin-top:4px;}
+  .stat.pos .n{color:var(--green);}
+  .stat.neg .n{color:var(--red);}
+
+  .findings{display:flex;flex-direction:column;gap:12px;}
+  .finding{
+    display:flex;
+    gap:14px;
+    padding:14px 16px;
+    background:var(--panel-2);
+    border-left:3px solid var(--amber);
+    border-radius:0 6px 6px 0;
+  }
+  .finding.warn{border-left-color:var(--red);}
+  .finding.good{border-left-color:var(--green);}
+  .finding .tag{
+    font-family:var(--mono);
+    font-size:10px;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    color:var(--text-dim);
+    white-space:nowrap;
+    padding-top:2px;
+  }
+  .finding p{margin:0;font-size:14.5px;line-height:1.55;}
+
+  .coach-note{
+    font-size:15px;
+    line-height:1.7;
+    color:var(--text);
+    white-space:pre-wrap;
+  }
+  .coach-note strong{color:var(--amber);}
+
+  table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12.5px;}
+  th{text-align:left;color:var(--text-dim);font-weight:500;padding:8px 10px;border-bottom:1px solid var(--line);text-transform:uppercase;font-size:10.5px;letter-spacing:0.06em;}
+  td{padding:8px 10px;border-bottom:1px solid #1a2432;}
+  tr:last-child td{border-bottom:none;}
+  .pnl-pos{color:var(--green);}
+  .pnl-neg{color:var(--red);}
+
+  #equityChart{width:100%;height:180px;display:block;}
+  .empty{
+    text-align:center;
+    padding:40px 20px;
+    color:var(--text-dim);
+    font-size:14px;
+  }
+
+  footer{
+    margin-top:40px;
+    text-align:center;
+    color:var(--text-dim);
+    font-size:12px;
+    font-family:var(--mono);
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    button{transition:none;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <div class="brand"><span class="dot"></span><span>Trade Coach</span></div>
+      <h1>Your journal, read back to you honestly.</h1>
+      <p class="tagline">Paste your trade history below. Trade Coach finds the patterns costing you money — before they cost you more.</p>
+    </div>
+    <div class="ticker">SESSION<br>READY</div>
+  </header>
+
+  <div class="panel">
+    <div class="panel-label">01 — Your trade log</div>
+    <p class="hint" style="margin-top:-6px;margin-bottom:10px;">One trade per line, comma-separated: <br><span style="color:var(--text)">Date, Pair, Direction, Entry, Exit, Size, P&amp;L, Notes</span></p>
+    <textarea id="tradeInput" placeholder="2026-07-01, EURUSD, LONG, 1.0850, 1.0820, 0.5, -15, moved stop after entry
+2026-07-02, BTCUSD, SHORT, 61200, 60100, 0.02, 22, followed plan
+2026-07-02, EURUSD, LONG, 1.0830, 1.0790, 1.0, -40, revenge trade after loss"></textarea>
+    <div class="row">
+      <button class="btn-primary" onclick="analyze()">Analyze my trades</button>
+      <button class="btn-ghost" onclick="loadSample()">Load sample data</button>
+      <span class="hint" id="rowCount"></span>
+    </div>
+  </div>
+
+  <div id="results" style="display:none;">
+
+    <div class="stats-grid" id="statsGrid"></div>
+
+    <div class="panel">
+      <div class="panel-label">02 — Equity curve</div>
+      <canvas id="equityChart" height="180"></canvas>
+    </div>
+
+    <div class="panel">
+      <div class="panel-label">03 — Coach's summary</div>
+      <div class="coach-note" id="coachNote"></div>
+      <div class="row" style="margin-top:16px;">
+        <button class="btn-ghost" onclick="downloadReport()">Download report (.txt)</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-label">04 — Patterns flagged</div>
+      <div class="findings" id="findings"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-label">05 — Suggested position sizing</div>
+      <p class="hint" style="margin-bottom:14px;">A simplified Kelly-fraction estimate based on your own win rate and risk:reward — not financial advice, just what your own data implies.</p>
+      <div class="stats-grid" id="sizingGrid" style="margin-bottom:0;"></div>
+      <p class="hint" id="sizingNote" style="margin-top:14px;"></p>
+    </div>
+
+    <div class="panel">
+      <div class="panel-label">06 — Risk of ruin</div>
+      <p class="hint" style="margin-bottom:14px;">Estimated probability of blowing your account, if your current edge and position sizing continue unchanged.</p>
+      <div class="stats-grid" id="ruinGrid" style="margin-bottom:0;"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-label">07 — Trade log</div>
+      <div style="overflow-x:auto;">
+        <table id="logTable">
+          <thead><tr><th>Date</th><th>Pair</th><th>Dir</th><th>Entry</th><th>Exit</th><th>Size</th><th>P&amp;L</th><th>Notes</th></tr></thead>
+          <tbody id="logBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <div id="emptyState" class="empty">Paste your trades above, or load sample data, then hit Analyze.</div>
+
+  <footer>Trade Coach — built for Hack-Nation / BloomKnights · rule-based analysis engine, ready for an LLM layer via API key</footer>
+</div>
+
+<script>
+function loadSample(){
+  document.getElementById('tradeInput').value =
+`2026-06-20, EURUSD, LONG, 1.0850, 1.0820, 0.5, -15, moved stop after entry
+2026-06-21, BTCUSD, SHORT, 61200, 60100, 0.02, 22, followed plan
+2026-06-21, EURUSD, LONG, 1.0830, 1.0790, 1.0, -40, revenge trade after loss
+2026-06-22, GBPUSD, SHORT, 1.2650, 1.2600, 0.4, 20, followed plan
+2026-06-23, BTCUSD, LONG, 60500, 61800, 0.03, 39, followed plan
+2026-06-23, EURUSD, SHORT, 1.0810, 1.0850, 1.2, -48, oversized, no stop set
+2026-06-24, GBPUSD, LONG, 1.2600, 1.2550, 0.5, -25, moved stop after entry
+2026-06-25, BTCUSD, SHORT, 61900, 60800, 0.02, 22, followed plan`;
+}
+
+function drawEquityCurve(points){
+  const canvas = document.getElementById('equityChart');
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.clientHeight || 180;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0,0,w,h);
+
+  const min = Math.min(...points), max = Math.max(...points);
+  const range = (max - min) || 1;
+  const padY = 20, padX = 10;
+  const stepX = (w - padX*2) / (points.length - 1 || 1);
+
+  const toXY = (i,v) => [
+    padX + i*stepX,
+    h - padY - ((v - min) / range) * (h - padY*2)
+  ];
+
+  // zero line
+  if(min < 0 && max > 0){
+    const [,zy] = toXY(0, 0);
+    ctx.strokeStyle = '#233043';
+    ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(padX, zy); ctx.lineTo(w-padX, zy); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // area fill
+  ctx.beginPath();
+  points.forEach((v,i) => {
+    const [x,y] = toXY(i,v);
+    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  });
+  const [lastX] = toXY(points.length-1, points[points.length-1]);
+  ctx.lineTo(lastX, h-padY);
+  ctx.lineTo(padX, h-padY);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(232,163,61,0.08)';
+  ctx.fill();
+
+  // line
+  ctx.beginPath();
+  points.forEach((v,i) => {
+    const [x,y] = toXY(i,v);
+    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  });
+  ctx.strokeStyle = points[points.length-1] >= 0 ? '#4caf6d' : '#e0555b';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // end dot
+  const [ex,ey] = toXY(points.length-1, points[points.length-1]);
+  ctx.beginPath();
+  ctx.arc(ex,ey,3.5,0,Math.PI*2);
+  ctx.fillStyle = '#e8a33d';
+  ctx.fill();
+}
+
+function downloadReport(){
+  const coachText = document.getElementById('coachNote').innerText;
+  const findingsText = Array.from(document.querySelectorAll('.finding p')).map(p => '- ' + p.innerText).join('\n');
+  const statsText = Array.from(document.querySelectorAll('#statsGrid .stat')).map(s => s.querySelector('.l').innerText + ': ' + s.querySelector('.n').innerText).join('\n');
+  const report = `TRADE COACH — ANALYSIS REPORT\nGenerated: ${new Date().toLocaleString()}\n\n--- STATS ---\n${statsText}\n\n--- COACH'S SUMMARY ---\n${coachText}\n\n--- PATTERNS FLAGGED ---\n${findingsText}\n`;
+  const blob = new Blob([report], {type:'text/plain'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'trade-coach-report.txt';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function parseCSVLine(line){
+  return line.split(',').map(s => s.trim());
+}
+
+function analyze(){
+  const raw = document.getElementById('tradeInput').value.trim();
+  if(!raw){ return; }
+  const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+  const trades = lines.map(line => {
+    const [date, pair, dir, entry, exit, size, pnl, ...noteParts] = parseCSVLine(line);
+    return {
+      date, pair, dir,
+      entry: parseFloat(entry), exit: parseFloat(exit),
+      size: parseFloat(size), pnl: parseFloat(pnl),
+      notes: noteParts.join(',').trim()
+    };
+  }).filter(t => !isNaN(t.pnl));
+
+  document.getElementById('rowCount').textContent = trades.length + ' trades parsed';
+  if(trades.length === 0){ return; }
+
+  document.getElementById('results').style.display = 'block';
+  document.getElementById('emptyState').style.display = 'none';
+
+  // --- Stats ---
+  const wins = trades.filter(t => t.pnl > 0);
+  const losses = trades.filter(t => t.pnl < 0);
+  const winRate = ((wins.length / trades.length) * 100).toFixed(0);
+  const totalPnl = trades.reduce((s,t) => s + t.pnl, 0);
+  const avgWin = wins.length ? (wins.reduce((s,t)=>s+t.pnl,0)/wins.length) : 0;
+  const avgLoss = losses.length ? (losses.reduce((s,t)=>s+t.pnl,0)/losses.length) : 0;
+  const rr = avgLoss !== 0 ? Math.abs(avgWin/avgLoss).toFixed(2) : 'N/A';
+
+  const statsGrid = document.getElementById('statsGrid');
+  statsGrid.innerHTML = `
+    <div class="stat"><div class="n">${trades.length}</div><div class="l">Trades</div></div>
+    <div class="stat"><div class="n">${winRate}%</div><div class="l">Win rate</div></div>
+    <div class="stat ${totalPnl>=0?'pos':'neg'}"><div class="n">${totalPnl>=0?'+':''}${totalPnl.toFixed(0)}</div><div class="l">Net P&amp;L</div></div>
+    <div class="stat"><div class="n">${rr}</div><div class="l">Avg R:R</div></div>
+  `;
+
+  // --- Pattern detection ---
+  const findings = [];
+
+  // Revenge trading: a loss followed within same/next day by an oversized or notes-flagged trade
+  let revengeCount = 0;
+  for(let i=1;i<trades.length;i++){
+    const prev = trades[i-1], cur = trades[i];
+    const notesFlag = /revenge|oversiz|moved stop|no stop/i.test(cur.notes);
+    if(prev.pnl < 0 && notesFlag) revengeCount++;
+  }
+  if(revengeCount > 0){
+    findings.push({type:'warn', tag:'Discipline', text:`${revengeCount} trade${revengeCount>1?'s':''} right after a loss show signs of revenge trading (oversized, stop moved, or no stop) — this is your single most expensive habit to fix.`});
+  }
+
+  // Stop-loss discipline
+  const stopIssues = trades.filter(t => /moved stop|no stop/i.test(t.notes));
+  if(stopIssues.length > 0){
+    const lostFromThis = stopIssues.filter(t=>t.pnl<0).reduce((s,t)=>s+t.pnl,0);
+    findings.push({type:'warn', tag:'Risk mgmt', text:`${stopIssues.length} trade${stopIssues.length>1?'s':''} involved moving or skipping your stop-loss, costing ${lostFromThis.toFixed(0)} net. Treat your stop as fixed the moment you enter.`});
+  }
+
+  // Best pair
+  const byPair = {};
+  trades.forEach(t=>{ byPair[t.pair] = (byPair[t.pair]||0) + t.pnl; });
+  const bestPair = Object.entries(byPair).sort((a,b)=>b[1]-a[1])[0];
+  const worstPair = Object.entries(byPair).sort((a,b)=>a[1]-b[1])[0];
+  if(bestPair) findings.push({type:'good', tag:'Strength', text:`${bestPair[0]} is your strongest instrument (${bestPair[1]>=0?'+':''}${bestPair[1].toFixed(0)} net) — your setup or read on this pair is working.`});
+  if(worstPair && worstPair[1] < 0 && worstPair[0] !== bestPair[0]) findings.push({type:'warn', tag:'Weakness', text:`${worstPair[0]} is dragging your account down (${worstPair[1].toFixed(0)} net) — worth reviewing whether you actually have an edge here.`});
+
+  // Rule-followers vs not
+  const followed = trades.filter(t => /followed plan/i.test(t.notes));
+  if(followed.length > 0){
+    const followedWinRate = (followed.filter(t=>t.pnl>0).length / followed.length * 100).toFixed(0);
+    findings.push({type:'good', tag:'Process', text:`When your notes say "followed plan," your win rate is ${followedWinRate}% — proof your plan works when you actually stick to it.`});
+  }
+
+  if(findings.length === 0){
+    findings.push({type:'good', tag:'Clean log', text:'No major red flags detected in this batch — keep logging with detailed notes so patterns stay visible.'});
+  }
+
+  // --- Equity curve ---
+  let running = 0;
+  const equityPoints = [0];
+  trades.forEach(t => { running += t.pnl; equityPoints.push(running); });
+  drawEquityCurve(equityPoints);
+
+  // --- Max drawdown ---
+  let peak = 0, maxDD = 0;
+  equityPoints.forEach(v => { peak = Math.max(peak, v); maxDD = Math.min(maxDD, v - peak); });
+
+  // --- Losing streak detection ---
+  let curStreak = 0, worstStreak = 0;
+  trades.forEach(t => {
+    if(t.pnl < 0){ curStreak++; worstStreak = Math.max(worstStreak, curStreak); }
+    else { curStreak = 0; }
+  });
+
+  // --- Position sizing (simplified Kelly fraction) ---
+  const winP = wins.length / trades.length;
+  const lossP = 1 - winP;
+  const rrRatio = avgLoss !== 0 ? Math.abs(avgWin/avgLoss) : 1;
+  let kelly = winP - (lossP / (rrRatio || 1));
+  kelly = isFinite(kelly) ? Math.max(0, kelly) : 0;
+  const halfKelly = kelly / 2; // half-Kelly is the standard "safer" recommendation
+  document.getElementById('sizingGrid').innerHTML = `
+    <div class="stat"><div class="n">${(kelly*100).toFixed(1)}%</div><div class="l">Full Kelly</div></div>
+    <div class="stat pos"><div class="n">${(halfKelly*100).toFixed(1)}%</div><div class="l">Half-Kelly (safer)</div></div>
+    <div class="stat neg"><div class="n">${maxDD.toFixed(0)}</div><div class="l">Max drawdown</div></div>
+    <div class="stat ${worstStreak>=3?'neg':''}"><div class="n">${worstStreak}</div><div class="l">Worst loss streak</div></div>
+  `;
+  document.getElementById('sizingNote').textContent = kelly > 0
+    ? `Your data implies risking roughly ${(halfKelly*100).toFixed(1)}% of account equity per trade is a reasonable ceiling — most professional traders use half-Kelly or less to smooth out variance.`
+    : `Your edge (win rate vs. risk:reward) isn't currently positive enough to justify a Kelly-based size — focus on process before scaling size.`;
+
+  // --- Risk of ruin (simplified, assumes fixed fractional betting at half-Kelly) ---
+  const riskPerTrade = Math.max(halfKelly, 0.005); // floor so we don't divide weirdly
+  let ruinProb;
+  if(winP <= 0 || winP === 1){
+    ruinProb = winP === 1 ? 0 : 1;
+  } else {
+    // classic gambler's ruin approximation using edge and variance proxy
+    const edge = (winP * rrRatio) - lossP;
+    ruinProb = edge <= 0 ? 1 : Math.exp(-2 * edge / (riskPerTrade * 10));
+    ruinProb = Math.min(1, Math.max(0, ruinProb));
+  }
+  document.getElementById('ruinGrid').innerHTML = `
+    <div class="stat ${ruinProb<0.1?'pos':'neg'}"><div class="n">${(ruinProb*100).toFixed(1)}%</div><div class="l">Est. ruin risk</div></div>
+    <div class="stat"><div class="n">${(winP*100).toFixed(0)}%</div><div class="l">Win probability</div></div>
+    <div class="stat"><div class="n">${rrRatio.toFixed(2)}</div><div class="l">Reward:Risk</div></div>
+    <div class="stat"><div class="n">${(riskPerTrade*100).toFixed(1)}%</div><div class="l">Assumed size/trade</div></div>
+  `;
+
+  if(worstStreak >= 3){
+    findings.push({type:'warn', tag:'Streak risk', text:`You had a run of ${worstStreak} consecutive losses. Consider a rule: after 2 losses in a row, stop trading for the day.`});
+  }
+
+  const findingsEl = document.getElementById('findings');
+  findingsEl.innerHTML = findings.map(f => `
+    <div class="finding ${f.type}">
+      <div class="tag">${f.tag}</div>
+      <p>${f.text}</p>
+    </div>
+  `).join('');
+
+  // --- Coach note (rule-based synthesis; swap in a real LLM call here if an API key is available) ---
+  let note = `You've logged **${trades.length} trades** with a **${winRate}% win rate** and a net result of **${totalPnl>=0?'+':''}${totalPnl.toFixed(0)}**.\n\n`;
+  if(revengeCount > 0){
+    note += `The clearest pattern here is emotional trading after losses — that's the fastest way to turn a small loss into a big one. Before your next trade after a loss, take a 10-minute break and re-check your plan.\n\n`;
+  }
+  if(avgLoss !== 0 && Math.abs(avgWin/avgLoss) < 1){
+    note += `Your average win is smaller than your average loss, which means you need a win rate well above 50% just to break even. Consider whether you're cutting winners too early or letting losers run too long.\n\n`;
+  }
+  note += `Focus for next week: protect your stop-loss discipline and keep writing honest notes — the patterns only show up if the log is honest.`;
+
+  document.getElementById('coachNote').innerHTML = note.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+
+  // --- Log table ---
+  const logBody = document.getElementById('logBody');
+  logBody.innerHTML = trades.map(t => `
+    <tr>
+      <td>${t.date||''}</td>
+      <td>${t.pair||''}</td>
+      <td>${t.dir||''}</td>
+      <td>${isNaN(t.entry)?'':t.entry}</td>
+      <td>${isNaN(t.exit)?'':t.exit}</td>
+      <td>${isNaN(t.size)?'':t.size}</td>
+      <td class="${t.pnl>=0?'pnl-pos':'pnl-neg'}">${t.pnl>=0?'+':''}${t.pnl}</td>
+      <td style="color:var(--text-dim)">${t.notes||''}</td>
+    </tr>
+  `).join('');
+}
+</script>
+</body>
+</html>
